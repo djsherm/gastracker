@@ -1,0 +1,120 @@
+name: gastracker
+
+x-common: &common
+  build:
+    context: .
+  env_file:
+    - path: .env
+      required: false
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 128
+  deploy:
+    resources:
+      limits:
+        cpus: "1.0"
+        memory: 256M
+  tmpfs:
+    - /tmp:size=16m,noexec,nosuid,nodev
+
+services:
+  web:
+    <<: *common
+    command: ["python", "-m", "gastracker", "web"]
+    environment:
+      GASTRACKER_CONFIG: /app/config.toml
+      WEB_HOST: 0.0.0.0
+      WEB_PORT: 8000
+      DATABASE_PATH: /data/gas/gas.db
+    ports:
+      - "${WEB_HOST_PORT:-8000}:8000"
+    volumes:
+      - gas-data:/data/gas
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import os, urllib.request;
+          urllib.request.urlopen(
+          'http://127.0.0.1:' + os.environ.get('WEB_PORT', '8000') + '/health',
+          timeout=2).read()
+      interval: 30s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  ingest:
+    <<: *common
+    command: ["python", "-m", "gastracker", "ingest"]
+    environment:
+      GASTRACKER_CONFIG: /app/config.toml
+      INGEST_HOST: 127.0.0.1
+      INGEST_PORT: 8765
+      INBOX_DATABASE_PATH: /data/inbox/inbox.db
+    ports:
+      - "127.0.0.1:${INGEST_HOST_PORT:-8765}:8765"
+    volumes:
+      - inbox-data:/data/inbox
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import os, urllib.request;
+          urllib.request.urlopen(
+          'http://127.0.0.1:' + os.environ.get('INGEST_PORT', '8765') + '/health',
+          timeout=2).read()
+      interval: 30s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *common
+    command: ["python", "-m", "gastracker", "worker"]
+    environment:
+      GASTRACKER_CONFIG: /app/config.toml
+      DATABASE_PATH: /data/gas/gas.db
+      INBOX_DATABASE_PATH: /data/inbox/inbox.db
+    volumes:
+      - gas-data:/data/gas
+      - inbox-data:/data/inbox
+    healthcheck:
+      test: ["CMD", "python", "-c", "import pathlib; raise SystemExit(0 if pathlib.Path('/tmp/worker.ready').exists() else 1)"]
+      interval: 30s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  migrate:
+    <<: *common
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      GASTRACKER_CONFIG: /app/config.toml
+      DATABASE_PATH: /data/gas/gas.db
+      INBOX_DATABASE_PATH: /data/inbox/inbox.db
+    volumes:
+      - gas-data:/data/gas
+      - inbox-data:/data/inbox
+
+volumes:
+  gas-data:
+  inbox-data:

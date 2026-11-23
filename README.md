@@ -34,11 +34,19 @@ Use Python 3.12 or newer and run from the repository root:
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[dev]'
-cp .env.example .env
-python -m gastracker
 ```
 
 The current scaffold health endpoint is `http://127.0.0.1:8000/health`. `.env` is not loaded automatically by the local Python process; export the variables you need in the shell. Public, non-secret settings are in `config.toml`. Set `GASTRACKER_CONFIG` to use another config file.
+
+Start the container scaffold with:
+
+```bash
+cp .env.example .env
+# Replace placeholder secret values before starting ingest.
+docker compose up --build
+```
+
+Compose runs isolated `web`, `ingest`, `worker`, and one-shot `migrate` services. The web UI is published on `WEB_HOST_PORT` (default `8000`), while ingest is published only on `127.0.0.1:INGEST_HOST_PORT` (default `8765`) and must only be exposed through Tailscale Funnel. The `gas-data` volume is shared by web and worker; the `inbox-data` volume is shared by ingest and worker and is not mounted by web.
 
 Run checks with:
 
@@ -115,7 +123,7 @@ The web UI is LAN-only, including all dashboard, transaction, review, manual-ent
 
 Each step should have focused tests before it is marked complete:
 
-1. [ ] Complete scaffold and Docker Compose for isolated `web`, `ingest`, and `worker`, health checks, and CI skeleton.
+1. [X] Complete scaffold and Docker Compose for isolated `web`, `ingest`, and `worker`, health checks, and CI skeleton.
 2. [X] Add first Alembic schemas for `inbox.db` and `gas.db`, including STRICT/check-constrained enums.
 3. [ ] Implement the minimal hardened ingest service and test client, including identical empty rejections, replay protection, flood limits, and breaker.
 4. [ ] Implement notification parsing, merchant classification, idempotency, holds/credits, expiry, statistics, and inbox purging with frozen-clock tests.
