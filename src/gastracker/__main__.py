@@ -1,7 +1,6 @@
 """Run a Gas Tracker service with python -m gastracker."""
 
 import argparse
-import os
 import signal
 import time
 from pathlib import Path
@@ -23,13 +22,12 @@ def run_web() -> None:
 
 
 def run_ingest() -> None:
-    """Skeleton listener; hardened ingest is implemented in a later step."""
     settings = load_settings()
     uvicorn.run(
-        "gastracker.main:create_app",
+        "gastracker.main:create_ingest_app",
         factory=True,
-        host=os.environ.get("INGEST_HOST", "127.0.0.1"),
-        port=int(os.environ.get("INGEST_PORT", "8765")),
+        host=settings.ingest.host,
+        port=settings.ingest.port,
         log_level=settings.log_level.lower(),
     )
 

@@ -125,7 +125,7 @@ Each step should have focused tests before it is marked complete:
 
 1. [X] Complete scaffold and Docker Compose for isolated `web`, `ingest`, and `worker`, health checks, and CI skeleton.
 2. [X] Add first Alembic schemas for `inbox.db` and `gas.db`, including STRICT/check-constrained enums.
-3. [ ] Implement the minimal hardened ingest service and test client, including identical empty rejections, replay protection, flood limits, and breaker.
+3. [X] Implement the minimal hardened ingest service and test client, including identical empty rejections, replay protection, flood limits, and breaker.
 4. [ ] Implement notification parsing, merchant classification, idempotency, holds/credits, expiry, statistics, and inbox purging with frozen-clock tests.
 5. [ ] Build the LAN-only web UI: dashboard, transactions, review queue, manual entry and prices, merchant rules, and status.
 6. [ ] Document exact iOS Shortcut actions in `docs/shortcut.md`, with placeholders only and tests for unverified timestamp/nonce support.

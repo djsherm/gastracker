@@ -3,6 +3,7 @@
 from fastapi import FastAPI
 
 from gastracker.config import load_settings
+from gastracker.ingest import create_ingest_app as create_hardened_ingest_app
 
 
 def create_app() -> FastAPI:
@@ -15,3 +16,7 @@ def create_app() -> FastAPI:
         return {"status": "ok", "timezone": settings.timezone.key}
 
     return app
+
+
+def create_ingest_app() -> FastAPI:
+    return create_hardened_ingest_app()
