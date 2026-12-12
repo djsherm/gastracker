@@ -33,7 +33,8 @@ def run_ingest() -> None:
 
 
 def run_worker() -> None:
-    """Skeleton worker; inbox processing is implemented in a later step."""
+    from gastracker.worker import process_once
+
     stopped = False
 
     def stop(_signum: int, _frame: object) -> None:
@@ -43,11 +44,15 @@ def run_worker() -> None:
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
 
+    settings = load_settings()
     ready = Path("/tmp/worker.ready")
     ready.touch()
-    while not stopped:
-        time.sleep(1)
-    ready.unlink(missing_ok=True)
+    try:
+        while not stopped:
+            process_once(settings)
+            time.sleep(settings.worker.poll_interval_seconds)
+    finally:
+        ready.unlink(missing_ok=True)
 
 
 def main() -> None:

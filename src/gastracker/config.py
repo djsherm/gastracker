@@ -27,6 +27,27 @@ class IngestSettings:
 
 
 @dataclass(frozen=True)
+class HoldSettings:
+    settle_minutes: int
+    sibling_window_minutes: int
+    hold_void_lookback_hours: int
+    credit_match_grace_minutes: int
+    hold_expiry_days: int
+
+
+@dataclass(frozen=True)
+class WorkerSettings:
+    poll_interval_seconds: float
+    inbox_retention_days: int
+    parse_failure_retention_days: int
+
+
+@dataclass(frozen=True)
+class ClassifierSettings:
+    small_amount_threshold_cents: int
+
+
+@dataclass(frozen=True)
 class Settings:
     name: str
     timezone: ZoneInfo
@@ -54,6 +75,9 @@ class Settings:
             circuit_breaker_cooldown_seconds=120,
         )
     )
+    holds: HoldSettings = field(default_factory=lambda: HoldSettings(15, 60, 192, 10, 8))
+    worker: WorkerSettings = field(default_factory=lambda: WorkerSettings(2.0, 30, 30))
+    classifier: ClassifierSettings = field(default_factory=lambda: ClassifierSettings(500))
 
 
 def load_settings() -> Settings:
@@ -66,6 +90,9 @@ def load_settings() -> Settings:
     inbox = config.get("inbox", {})
     web = config.get("web", {})
     ingest = config.get("ingest", {})
+    holds = config.get("holds", {})
+    worker = config.get("worker", {})
+    classifier = config.get("classifier", {})
 
     database_path = Path(os.environ.get("DATABASE_PATH", database.get("path", "/data/gas.db")))
     ingest_settings = IngestSettings(
@@ -87,6 +114,21 @@ def load_settings() -> Settings:
         circuit_breaker_window_seconds=float(ingest.get("circuit_breaker_window_seconds", 60)),
         circuit_breaker_cooldown_seconds=float(ingest.get("circuit_breaker_cooldown_seconds", 120)),
     )
+    hold_settings = HoldSettings(
+        settle_minutes=int(holds.get("settle_minutes", 15)),
+        sibling_window_minutes=int(holds.get("sibling_window_minutes", 60)),
+        hold_void_lookback_hours=int(holds.get("hold_void_lookback_hours", 192)),
+        credit_match_grace_minutes=int(holds.get("credit_match_grace_minutes", 10)),
+        hold_expiry_days=int(holds.get("hold_expiry_days", 8)),
+    )
+    worker_settings = WorkerSettings(
+        poll_interval_seconds=float(worker.get("poll_interval_seconds", 2)),
+        inbox_retention_days=int(worker.get("inbox_retention_days", 30)),
+        parse_failure_retention_days=int(worker.get("parse_failure_retention_days", 30)),
+    )
+    classifier_settings = ClassifierSettings(
+        small_amount_threshold_cents=int(classifier.get("small_amount_threshold_cents", 500))
+    )
 
     return Settings(
         name=os.environ.get("APP_NAME", app.get("name", "Gas Spending Tracker")),
@@ -101,4 +143,7 @@ def load_settings() -> Settings:
         web_host=os.environ.get("WEB_HOST", web.get("host", "127.0.0.1")),
         web_port=int(os.environ.get("WEB_PORT", web.get("port", 8000))),
         ingest=ingest_settings,
+        holds=hold_settings,
+        worker=worker_settings,
+        classifier=classifier_settings,
     )
