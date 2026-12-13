@@ -2,7 +2,7 @@
 
 A self-hosted, single-user app that records gas purchases from TD MySpend push notifications, estimates litres using locally configured fuel prices, and runs on a ZimaBlade with CasaOS. The repository is public; use synthetic data only.
 
-> **Current status:** The two-database schema and first Alembic migration are set up. Ingest processing, worker logic, and the web UI are not implemented yet.
+> **Current status:** The two-database schema, hardened ingest service, and worker processing are implemented and tested. The LAN-only web UI is the next build step.
 
 ## Data flow
 
@@ -127,7 +127,14 @@ Each step should have focused tests before it is marked complete:
 2. [X] Add first Alembic schemas for `inbox.db` and `gas.db`, including STRICT/check-constrained enums.
 3. [X] Implement the minimal hardened ingest service and test client, including identical empty rejections, replay protection, flood limits, and breaker.
 4. [X] Implement notification parsing, merchant classification, idempotency, holds/credits, expiry, statistics, and inbox purging with frozen-clock tests.
-5. [ ] Build the LAN-only web UI: dashboard, transactions, review queue, manual entry and prices, merchant rules, and status.
+5. [ ] Build the LAN-only web UI. Complete each substep with its focused tests; the web service must use `gas.db` only and must never access `inbox.db`.
+  - [ ] 5.1 Web foundation: add the Jinja/template and static-asset setup, wire database sessions into the FastAPI app, and provide shared page layout/navigation. Keep database paths from settings and do not expose the web service through Funnel. Test app startup, template rendering, and that web code opens only `gas.db`.
+  - [ ] 5.2 Dashboard and status data: show monthly counted spend, fill-ups, average amount, estimated litres, trend, pending purchases, latest safely available activity, rejected requests over the last 24 hours, and worker health. Extend the worker-to-`gas.db` summary/heartbeat data as needed; do not query `inbox.db` from web. Test aggregates, empty states, rolling-24-hour boundaries, and stale/missing worker heartbeat.
+  - [ ] 5.3 Transactions: add a searchable, filterable, sortable, paginated list and transaction detail view for counted, pending, review, and voided records. Show dates, merchant, amount, category, source, and estimated litres where available. Test filters, ordering, pagination, and empty results.
+  - [ ] 5.4 Review queue: list review transactions and unresolved parse failures with only the stored, retention-limited excerpts. Support resolving a transaction's category (including locking a manual decision) and marking parse failures resolved. Test allowed transitions, invalid input, and that resolving one item does not modify unrelated records.
+  - [ ] 5.5 Manual entry and prices: provide validated manual transaction entry and manual gas-price entry using the existing schema; set manual source/timestamps and preserve units and timezone rules. Step 7 will add the reusable price-source interface, importer, adjustments, and litre overrides, so keep those concerns out of this initial form. Test validation, persistence, duplicate/invalid values, and date handling.
+  - [ ] 5.6 Merchant rules: view, add, edit, enable/disable, and order rules using the supported match types and categories. Reject invalid patterns and preserve deterministic priority behavior. Test CRUD validation and that changed rules affect worker classification as expected.
+  - [ ] 5.7 End-to-end and exposure checks: exercise the principal dashboard, transaction, review, manual-entry, price, rules, and status flows with synthetic data; verify the web container remains isolated from `inbox.db`, binds/publishes only as intended for LAN access, and is not included in Funnel routing. Run the full test suite and Ruff checks.
 6. [ ] Document exact iOS Shortcut actions in `docs/shortcut.md`, with placeholders only and tests for unverified timestamp/nonce support.
 7. [ ] Add a price-source interface, manual prices, government-average importer, merchant price adjustments, and litre overrides.
 8. [ ] Finish CasaOS deployment, persistent volumes, backups and restore test, and Funnel instructions for ingest only.
