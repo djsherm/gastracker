@@ -79,6 +79,18 @@ DATABASE_PATH=./data/gas.db INBOX_DATABASE_PATH=./data/inbox.db \
 
 The initial schema uses SQLite STRICT tables, foreign keys, WAL mode, and CHECK constraints for enum-like values. Run `python -m pytest -q` to verify the schema constraints and migration on disposable test databases. Local database and WAL files are ignored by Git.
 
+### Seed a local UI database
+
+The synthetic UI seed is separate from automated test databases and writes only to `data/dev-gas.db`. It inserts representative counted, pending, review, voided, manual, price, rule, and parse-failure examples; rerunning it does not duplicate those examples. It refuses to run until the database has the current Alembic revision. It never uses real notification or account data.
+
+```bash
+DATABASE_PATH=./data/dev-gas.db INBOX_DATABASE_PATH=./data/dev-inbox.db \
+  .venv/bin/alembic upgrade head
+.venv/bin/python scripts/seed_dev_data.py
+DATABASE_PATH=./data/dev-gas.db WEB_HOST=127.0.0.1 WEB_PORT=8000 \
+  .venv/bin/python -m gastracker
+```
+
 ## Notification contract
 
 The Shortcut sends only `body` and `notified_at`, for example:
@@ -128,7 +140,7 @@ Each step should have focused tests before it is marked complete:
 3. [X] Implement the minimal hardened ingest service and test client, including identical empty rejections, replay protection, flood limits, and breaker.
 4. [X] Implement notification parsing, merchant classification, idempotency, holds/credits, expiry, statistics, and inbox purging with frozen-clock tests.
 5. [ ] Build the LAN-only web UI. Complete each substep with its focused tests; the web service must use `gas.db` only and must never access `inbox.db`.
-  - [ ] 5.1 Web foundation: add the Jinja/template and static-asset setup, wire database sessions into the FastAPI app, and provide shared page layout/navigation. Keep database paths from settings and do not expose the web service through Funnel. Test app startup, template rendering, and that web code opens only `gas.db`.
+  - [X] 5.1 Web foundation: add the Jinja/template and static-asset setup, wire database sessions into the FastAPI app, and provide shared page layout/navigation. Keep database paths from settings and do not expose the web service through Funnel. Test app startup, template rendering, and that web code opens only `gas.db`.
   - [ ] 5.2 Dashboard and status data: show monthly counted spend, fill-ups, average amount, estimated litres, trend, pending purchases, latest safely available activity, rejected requests over the last 24 hours, and worker health. Extend the worker-to-`gas.db` summary/heartbeat data as needed; do not query `inbox.db` from web. Test aggregates, empty states, rolling-24-hour boundaries, and stale/missing worker heartbeat.
   - [ ] 5.3 Transactions: add a searchable, filterable, sortable, paginated list and transaction detail view for counted, pending, review, and voided records. Show dates, merchant, amount, category, source, and estimated litres where available. Test filters, ordering, pagination, and empty results.
   - [ ] 5.4 Review queue: list review transactions and unresolved parse failures with only the stored, retention-limited excerpts. Support resolving a transaction's category (including locking a manual decision) and marking parse failures resolved. Test allowed transitions, invalid input, and that resolving one item does not modify unrelated records.

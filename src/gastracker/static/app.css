@@ -1,0 +1,123 @@
+:root {
+  color-scheme: light;
+  --ink: #202a25;
+  --muted: #68746d;
+  --paper: #f3f5ef;
+  --surface: #ffffff;
+  --line: #dce2da;
+  --green: #245c47;
+  --green-soft: #e3eee7;
+  --accent: #c2673c;
+  font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 68px;
+  padding: 0 32px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.brand-mark {
+  display: grid;
+  width: 30px;
+  aspect-ratio: 1;
+  place-items: center;
+  color: #fff;
+  background: var(--green);
+  border-radius: 7px;
+  font-family: Georgia, serif;
+  font-size: 17px;
+}
+
+nav {
+  display: flex;
+  align-items: center;
+  height: 68px;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 14px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.nav-link.is-current {
+  color: var(--green);
+  border-bottom-color: var(--accent);
+}
+
+.page-content {
+  width: min(1120px, 100% - 48px);
+  margin: 0 auto;
+  padding: 42px 0;
+}
+
+.page-heading {
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 32px;
+  font-weight: 500;
+}
+
+@media (max-width: 600px) {
+  .topbar {
+    min-height: 60px;
+    padding: 0 18px;
+  }
+
+  nav {
+    height: 60px;
+  }
+
+  .page-content {
+    width: calc(100% - 36px);
+    padding-top: 30px;
+  }
+}

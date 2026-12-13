@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from gastracker import main
 from gastracker.config import load_settings
 from gastracker.db import create_database_engine
 from gastracker.main import create_app
@@ -40,6 +41,37 @@ def test_health():
         response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "timezone": "America/Toronto"}
+
+
+def test_web_shell_renders_and_uses_only_gas_database(monkeypatch, tmp_path):
+    gas_path = tmp_path / "gas.db"
+    inbox_path = tmp_path / "inbox.db"
+    monkeypatch.setenv("DATABASE_PATH", str(gas_path))
+    monkeypatch.setenv("INBOX_DATABASE_PATH", str(inbox_path))
+
+    opened_paths = []
+    create_engine = main.create_database_engine
+
+    def record_database(settings):
+        opened_paths.append(settings.database_path)
+        return create_engine(settings)
+
+    monkeypatch.setattr(main, "create_database_engine", record_database)
+    with TestClient(create_app()) as client:
+        page = client.get("/")
+        stylesheet = client.get("/static/app.css")
+        assert client.app.state.engine.url.database == str(gas_path)
+        with client.app.state.session_factory() as session:
+            assert session.execute(text("SELECT 1")).scalar_one() == 1
+
+    assert page.status_code == 200
+    assert "Test tracker" in page.text
+    assert "Overview" in page.text
+    assert stylesheet.status_code == 200
+    assert "--green:" in stylesheet.text
+    assert opened_paths == [gas_path]
+    assert gas_path.exists()
+    assert not inbox_path.exists()
 
 
 def test_environment_overrides_toml(monkeypatch, tmp_path):
