@@ -2,14 +2,17 @@
 
 from collections.abc import Generator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from gastracker.config import load_settings
+from gastracker.dashboard import build_dashboard_data, empty_dashboard_data
 from gastracker.db import create_database_engine
 from gastracker.ingest import create_ingest_app as create_hardened_ingest_app
 
@@ -52,10 +55,21 @@ def create_app() -> FastAPI:
 
     @app.get("/", name="dashboard")
     def dashboard(request: Request):
+        now = datetime.now(UTC)
+        with request.app.state.session_factory() as session:
+            try:
+                dashboard_data = build_dashboard_data(session, now, settings.timezone)
+            except SQLAlchemyError:
+                dashboard_data = empty_dashboard_data(now, settings.timezone)
+        synthetic_mode = settings.database_path.name.startswith("dev-")
         return templates.TemplateResponse(
             request=request,
             name="dashboard.html",
-            context={"app_name": settings.name},
+            context={
+                "app_name": settings.name,
+                "dashboard": dashboard_data,
+                "synthetic_mode": synthetic_mode,
+            },
         )
 
     return app

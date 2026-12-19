@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from sqlalchemy import create_engine, text
 
 from gastracker.dashboard import (
     DashboardData,
@@ -9,9 +10,12 @@ from gastracker.dashboard import (
     LatestActivity,
     PendingPurchases,
     WorkerHealth,
+    build_dashboard_data,
     current_month_range,
     empty_dashboard_data,
+    parse_rejected_total,
     rolling_24_hour_window,
+    worker_health,
 )
 
 
@@ -103,3 +107,104 @@ def test_trend_contract_handles_down_flat_and_first_spend():
     assert flat.percent_change_basis_points == 0
     assert first.direction == "up"
     assert first.percent_change_basis_points is None
+
+
+def test_rejected_summary_safely_handles_valid_and_malformed_values():
+    assert parse_rejected_total('{"bad_auth": 2, "replay": 3}') == 5
+    assert parse_rejected_total('{"bad_auth": -2, "replay": true}') == 0
+    assert parse_rejected_total("not-json") == 0
+    assert parse_rejected_total("[]") == 0
+    assert parse_rejected_total(None) == 0
+
+
+def test_worker_health_handles_missing_healthy_stale_and_malformed(frozen_now):
+    assert worker_health(None, frozen_now).status == "missing"
+    assert worker_health("not-a-time", frozen_now).status == "missing"
+
+    healthy = worker_health("2026-12-19T17:26:00Z", frozen_now)
+    stale = worker_health("2026-12-19T17:24:59Z", frozen_now)
+
+    assert healthy.status == "healthy"
+    assert healthy.heartbeat_at == "2026-12-19T17:26:00Z"
+    assert stale.status == "stale"
+
+
+def test_build_dashboard_data_aggregates_gas_database(frozen_now):
+    engine = create_engine("sqlite://")
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "CREATE TABLE transactions ("
+                "id INTEGER PRIMARY KEY, kind TEXT, status TEXT, txn_date TEXT, "
+                "occurred_at TEXT, amount_cents INTEGER, category TEXT, "
+                "litres_ml_override INTEGER, price_per_litre_milli INTEGER)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE TABLE gas_prices ("
+                "id INTEGER PRIMARY KEY, price_date TEXT, grade TEXT, price_milli INTEGER)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE TABLE ingest_stats_summary ("
+                "day TEXT PRIMARY KEY, accepted INTEGER, rejected_by_reason TEXT)"
+            )
+        )
+        connection.execute(
+            text("CREATE TABLE worker_heartbeat (id INTEGER PRIMARY KEY, heartbeat_at TEXT)")
+        )
+
+        connection.execute(text("INSERT INTO gas_prices VALUES (1, '2026-12-01', 'regular', 1559)"))
+        connection.execute(
+            text(
+                "INSERT INTO transactions VALUES "
+                "(1, 'purchase', 'counted', '2026-12-10', "
+                "'2026-12-10T15:00:00Z', 5432, 'gas', NULL, NULL)"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO transactions VALUES "
+                "(2, 'purchase', 'counted', '2026-12-11', "
+                "'2026-12-11T15:00:00Z', 4819, 'gas', NULL, NULL)"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO transactions VALUES "
+                "(3, 'purchase', 'counted', '2026-11-10', "
+                "'2026-11-10T15:00:00Z', 4000, 'gas', NULL, NULL)"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO transactions VALUES "
+                "(4, 'purchase', 'pending', '2026-12-12', "
+                "'2026-12-12T15:00:00Z', 20000, 'gas', NULL, NULL)"
+            )
+        )
+        connection.execute(
+            text("INSERT INTO ingest_stats_summary VALUES ('2026-12-19', 8, '{\"bad_auth\": 3}')")
+        )
+        connection.execute(text("INSERT INTO worker_heartbeat VALUES (1, '2026-12-19T17:29:00Z')"))
+
+        data = build_dashboard_data(connection, frozen_now, ZoneInfo("America/Toronto"))
+
+    assert data.month == "2026-12"
+    assert data.monthly_counted_spend_cents == 10251
+    assert data.fill_up_count == 2
+    assert data.average_amount_cents == 5125
+    assert data.estimated_litres_ml > 0
+    assert data.trend.change_cents == 6251
+    assert len(data.monthly_chart) == 19
+    assert data.monthly_chart[-1].day == "2026-12-19"
+    assert len(data.yearly_chart) == 12
+    assert data.yearly_chart[-1].month == "2026-12"
+    assert data.pending.count == 1
+    assert data.pending.amount_cents == 20000
+    assert data.rejected_requests_24h == 3
+    assert data.max_daily_cents == 6000
+    assert data.max_monthly_cents == 11000
+    assert data.worker.status == "healthy"

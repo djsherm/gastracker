@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 DATABASE_PATH = ROOT / "data" / "dev-gas.db"
-EXPECTED_REVISION = "9199c1194b08"
+EXPECTED_REVISION = "e4c1b8a72d53"
 TIMEZONE = ZoneInfo("America/Toronto")
 
 RULES = (
@@ -308,6 +308,38 @@ def seed_parse_failures(connection: sqlite3.Connection, now_text: str) -> None:
         )
 
 
+def seed_monthly_history(connection: sqlite3.Connection, now: datetime) -> None:
+    amounts = (6211, 7450, 5932, 8120, 6890, 9150, 7345, 8660, 7025, 9440, 7750)
+    local_now = now.astimezone(TIMEZONE)
+    for offset, amount_cents in enumerate(amounts, start=1):
+        month_index = local_now.month - offset
+        year = local_now.year
+        while month_index <= 0:
+            month_index += 12
+            year -= 1
+        month = f"{year:04d}-{month_index:02d}"
+        occurred = f"{month}-15T15:00:00Z"
+        dedupe = f"demo-history-{month}"
+        connection.execute(
+            "INSERT INTO transactions "
+            "(source, kind, status, txn_date, occurred_at, amount_cents, merchant_raw, "
+            "merchant_normalized, merchant_truncated, category, category_locked, dedupe_key, "
+            "created_at, updated_at) "
+            "SELECT 'manual', 'purchase', 'counted', ?, ?, ?, 'Synthetic Gas', "
+            "'SYNTHETICGAS', 0, 'gas', 1, ?, ?, ? "
+            "WHERE NOT EXISTS (SELECT 1 FROM transactions WHERE dedupe_key = ?)",
+            (
+                month + "-15",
+                occurred,
+                amount_cents,
+                dedupe,
+                now.isoformat(timespec="seconds").replace("+00:00", "Z"),
+                now.isoformat(timespec="seconds").replace("+00:00", "Z"),
+                dedupe,
+            ),
+        )
+
+
 def main() -> None:
     if not DATABASE_PATH.is_file():
         raise SystemExit("Development database not found. Run Alembic for data/dev-gas.db first.")
@@ -324,6 +356,7 @@ def main() -> None:
 
         rule_ids = seed_rules(connection)
         seed_transactions(connection, rule_ids, now)
+        seed_monthly_history(connection, now)
         seed_hold_link(connection, now_text)
         seed_prices(connection, today, now_text)
         seed_parse_failures(connection, now_text)
@@ -331,6 +364,11 @@ def main() -> None:
             "INSERT INTO ingest_stats_summary (day, accepted, rejected_by_reason) "
             "VALUES (?, 7, ?) ON CONFLICT(day) DO NOTHING",
             (today, json.dumps({"synthetic_rejections": 2}, sort_keys=True)),
+        )
+        connection.execute(
+            "INSERT INTO worker_heartbeat (id, heartbeat_at) VALUES (1, ?) "
+            "ON CONFLICT(id) DO UPDATE SET heartbeat_at = excluded.heartbeat_at",
+            (now_text,),
         )
 
         counts = {

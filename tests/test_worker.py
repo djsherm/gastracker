@@ -105,6 +105,21 @@ def test_digest_is_discarded_and_gas_purchase_is_stored(worker_environment):
     assert transaction[:3] == (4279, "PETROCANADA", "gas")
 
 
+def test_worker_updates_heartbeat_on_each_successful_run(worker_environment):
+    settings, _inbox_path, gas_path = worker_environment
+    first = datetime(2026, 12, 19, 17, 30, tzinfo=UTC)
+
+    process_once(settings, first)
+    process_once(settings, first + timedelta(minutes=1))
+
+    with sqlite3.connect(gas_path) as connection:
+        heartbeat = connection.execute(
+            "SELECT heartbeat_at FROM worker_heartbeat WHERE id = 1"
+        ).fetchone()
+
+    assert heartbeat == ("2026-12-19T17:31:00Z",)
+
+
 def test_truncated_prefix_and_parse_failure(worker_environment):
     parsed = parse_notification("$60.56 at Petro-Canada\n[Transportation]")
     assert parsed["merchant_truncated"] is False

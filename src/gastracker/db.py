@@ -146,6 +146,17 @@ class IngestStatsSummary(Base):
     rejected_by_reason: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
 
 
+class WorkerHeartbeat(Base):
+    __tablename__ = "worker_heartbeat"
+    __table_args__ = (
+        CheckConstraint("id = 1"),
+        {"sqlite_strict": True},
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    heartbeat_at: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
 def create_database_engine(settings: Settings) -> Engine:
     settings.database_path.parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(

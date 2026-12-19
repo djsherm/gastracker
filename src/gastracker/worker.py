@@ -204,6 +204,14 @@ def add_link(connection: sqlite3.Connection, purchase_id: int, credit_id: int, n
         )
 
 
+def update_worker_heartbeat(connection: sqlite3.Connection, now_text: str) -> None:
+    connection.execute(
+        "INSERT INTO worker_heartbeat (id, heartbeat_at) VALUES (1, ?) "
+        "ON CONFLICT(id) DO UPDATE SET heartbeat_at = excluded.heartbeat_at",
+        (now_text,),
+    )
+
+
 def reevaluate_holds(connection: sqlite3.Connection, settings: Settings, now: datetime) -> None:
     now_text = iso_utc(now)
 
@@ -408,6 +416,7 @@ def process_once(settings: Settings | None = None, now: datetime | None = None) 
                 )
 
         reevaluate_holds(gas_connection, settings, now)
+        update_worker_heartbeat(gas_connection, now_text)
 
         inbox_cutoff = iso_utc(now - timedelta(days=settings.worker.inbox_retention_days))
         inbox_connection.execute(

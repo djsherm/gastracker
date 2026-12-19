@@ -4,7 +4,90 @@
 
 {% block content %}
   <div class="page-heading">
-    <p class="eyebrow">{{ app_name }}</p>
-    <h1>Overview</h1>
+    <div>
+      <p class="eyebrow">{{ app_name }}</p>
+      <h1>Overview</h1>
+    </div>
+    {% if synthetic_mode %}
+      <span class="mode-badge">Synthetic development data</span>
+    {% endif %}
   </div>
+
+  <section class="metric-grid" aria-label="Monthly fuel summary">
+    <article class="metric-card">
+      <p class="metric-label">Counted spend · {{ dashboard.month }}</p>
+      <p class="metric-value">${{ '%.2f'|format(dashboard.monthly_counted_spend_cents / 100) }}</p>
+      {% if dashboard.trend %}
+        <p class="metric-detail {{ dashboard.trend.direction }}">
+          {% if dashboard.trend.change_cents > 0 %}+{% elif dashboard.trend.change_cents < 0 %}-{% endif %}${{ '%.2f'|format((dashboard.trend.change_cents|abs) / 100) }} vs previous month
+        </p>
+      {% endif %}
+    </article>
+    <article class="metric-card">
+      <p class="metric-label">Fill-ups</p>
+      <p class="metric-value">{{ dashboard.fill_up_count }}</p>
+      <p class="metric-detail">Average ${{ '%.2f'|format(dashboard.average_amount_cents / 100) }}</p>
+    </article>
+    <article class="metric-card">
+      <p class="metric-label">Estimated litres</p>
+      <p class="metric-value">{{ '%.1f'|format(dashboard.estimated_litres_ml / 1000) }} L</p>
+      <p class="metric-detail">This month</p>
+    </article>
+  </section>
+
+  <section class="dashboard-grid">
+    <article class="panel chart-panel daily-chart-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">{{ dashboard.month }}</p>
+          <h2>Daily spending</h2>
+        </div>
+      </div>
+      <div class="matplotlib-chart" role="img" aria-label="Daily counted spending for the current month">
+        {{ dashboard.daily_chart_svg | safe }}
+      </div>
+    </article>
+
+    <aside class="status-stack">
+      <article class="panel status-panel">
+        <p class="metric-label">Pending purchases</p>
+        <p class="status-value">{{ dashboard.pending.count }}</p>
+        <p class="metric-detail">${{ '%.2f'|format(dashboard.pending.amount_cents / 100) }} pending</p>
+      </article>
+      <article class="panel status-panel">
+        <p class="metric-label">Latest safe activity</p>
+        <p class="status-value status-copy">{{ dashboard.latest_activity.label or 'No activity yet' }}</p>
+        {% if dashboard.latest_activity.occurred_at %}
+          <p class="metric-detail">{{ dashboard.latest_activity.occurred_at }}</p>
+        {% endif %}
+      </article>
+      <article class="panel status-panel">
+        <p class="metric-label">Rejected · 24 hours</p>
+        <p class="status-value">{{ dashboard.rejected_requests_24h }}</p>
+      </article>
+      <article class="panel status-panel {% if synthetic_mode %}worker-synthetic{% else %}worker-{{ dashboard.worker.status }}{% endif %}">
+        <p class="metric-label">Worker health</p>
+        <p class="status-value status-copy">{% if synthetic_mode %}Simulated{% else %}{{ dashboard.worker.status.title() }}{% endif %}</p>
+        {% if synthetic_mode %}
+          <p class="metric-detail">Synthetic worker loop is not running</p>
+        {% elif dashboard.worker.heartbeat_at %}
+          <p class="metric-detail">{{ dashboard.worker.heartbeat_at }}</p>
+        {% else %}
+          <p class="metric-detail">No heartbeat recorded</p>
+        {% endif %}
+      </article>
+    </aside>
+  </section>
+
+  <section class="panel yearly-chart-panel">
+    <div class="panel-heading">
+      <div>
+        <p class="eyebrow">Past 12 months</p>
+        <h2>Monthly counted spend</h2>
+      </div>
+    </div>
+    <div class="matplotlib-chart" role="img" aria-label="Monthly counted spending for the past 12 months">
+      {{ dashboard.yearly_chart_svg | safe }}
+    </div>
+  </section>
 {% endblock %}

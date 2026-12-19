@@ -87,8 +87,23 @@ nav {
 }
 
 .page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
   padding-bottom: 24px;
   border-bottom: 1px solid var(--line);
+}
+
+.mode-badge {
+  margin-top: 4px;
+  padding: 7px 10px;
+  border: 1px solid #d2a66d;
+  border-radius: 999px;
+  color: #7a531f;
+  background: #fff7e8;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 
 .eyebrow {
@@ -106,6 +121,231 @@ h1 {
   font-weight: 500;
 }
 
+h2 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin: 24px 0;
+}
+
+.metric-card,
+.panel {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.metric-card {
+  min-height: 150px;
+  padding: 22px;
+}
+
+.metric-label {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.metric-value,
+.status-value {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 34px;
+}
+
+.metric-detail {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.metric-detail.up { color: var(--green); }
+.metric-detail.down { color: var(--accent); }
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(240px, 1fr);
+  gap: 16px;
+}
+
+.panel-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.chart-panel {
+  min-height: 360px;
+  padding: 22px;
+}
+
+.bar-chart {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(18px, 1fr));
+  align-items: end;
+  gap: 8px;
+  height: 250px;
+  margin-top: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.bar-column {
+  display: grid;
+  grid-template-rows: 220px 22px;
+  align-items: end;
+  min-width: 0;
+  text-align: center;
+}
+
+.bar-track {
+  display: flex;
+  align-items: end;
+  height: 220px;
+}
+
+.bar {
+  width: 100%;
+  min-height: 4px;
+  border-radius: 6px 6px 0 0;
+  background: var(--green);
+  transition: height 160ms ease, filter 160ms ease;
+}
+
+.bar.is-empty {
+  min-height: 2px;
+  background: var(--line);
+}
+
+.bar-label {
+  padding-top: 6px;
+  color: var(--muted);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.bar-column:hover .bar {
+  filter: brightness(1.08);
+}
+
+.spend-area {
+  fill: rgba(36, 92, 71, 0.10);
+}
+
+.spend-line {
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 1.8;
+  vector-effect: non-scaling-stroke;
+}
+
+.spend-point {
+  fill: var(--surface);
+  stroke: var(--green);
+  r: 1.25;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  transition: r 120ms ease;
+}
+
+.spend-point:hover {
+  r: 2;
+}
+
+.chart-with-y-axis {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  grid-template-rows: auto 24px;
+  margin-top: 18px;
+}
+
+.y-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 270px;
+  padding: 0 8px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  text-align: right;
+}
+
+.plot-with-axis {
+  min-width: 0;
+}
+
+.y-axis-title {
+  grid-column: 2;
+  grid-row: 2;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.x-axis-title {
+  height: 24px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.daily-axis {
+  position: absolute;
+  top: 270px;
+  left: 0;
+  right: 0;
+  height: 30px;
+  display: block;
+}
+
+.daily-axis span {
+  display: block;
+  position: absolute;
+  width: 22px;
+  padding-top: 2px;
+  transform: translateX(-50%);
+  font-size: 9px;
+  text-align: center;
+}
+
+.yearly-chart-with-axis {
+  margin-top: 18px;
+}
+
+.yearly-chart-with-axis .y-axis,
+.yearly-chart-with-axis .bar-chart {
+  height: 180px;
+}
+
+.yearly-chart-with-axis .y-axis {
+  padding-bottom: 22px;
+}
+
+.matplotlib-chart {
+  width: 100%;
+  min-height: 260px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+
+.matplotlib-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 @media (max-width: 600px) {
   .topbar {
     min-height: 60px;
@@ -119,5 +359,22 @@ h1 {
   .page-content {
     width: calc(100% - 36px);
     padding-top: 30px;
+  }
+
+  .metric-grid,
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .metric-card {
+    min-height: 120px;
+  }
+
+  .bar-chart {
+    gap: 3px;
+  }
+
+  .bar-column {
+    grid-template-rows: 220px 22px;
   }
 }

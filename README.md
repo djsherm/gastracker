@@ -141,14 +141,14 @@ Each step should have focused tests before it is marked complete:
 4. [X] Implement notification parsing, merchant classification, idempotency, holds/credits, expiry, statistics, and inbox purging with frozen-clock tests.
 5. [ ] Build the LAN-only web UI. Complete each substep with its focused tests; the web service must use `gas.db` only and must never access `inbox.db`.
   - [X] 5.1 Web foundation: add the Jinja/template and static-asset setup, wire database sessions into the FastAPI app, and provide shared page layout/navigation. Keep database paths from settings and do not expose the web service through Funnel. Test app startup, template rendering, and that web code opens only `gas.db`.
-  - [ ] 5.2 Dashboard and status data. Approximate implementation order:
+  - [X] 5.2 Dashboard and status data. Approximate implementation order:
     - [X] 5.2.1 Define and test the dashboard data contract and frozen-clock fixtures: monthly counted spend, fill-up count, average purchase amount, estimated litres, month trend, pending-purchase count/total, latest safely available activity, rolling-24-hour rejected total, and worker health. Keep all data sources in `gas.db`.
-    - [ ] 5.2.2 Extend the `gas.db` schema and migration for worker summary/heartbeat data, as needed. Test migration, missing initial heartbeat, and safe handling of malformed or stale summary values.
-    - [ ] 5.2.3 Implement worker publishing of ingest summaries and a heartbeat to `gas.db`; preserve the existing source of ingest statistics and never expose worker internals. Test summary replacement, heartbeat freshness, and repeated worker runs.
-    - [ ] 5.2.4 Implement web-side aggregate queries for counted monthly activity and pending purchases. Test timezone-month boundaries, credits/voided/review records excluded correctly, empty months, and average/estimated-litre calculations.
-    - [ ] 5.2.5 Implement the latest safe activity, rejected-request rolling-24-hour window, and worker-health calculations in the web layer. Test exact boundary timestamps, missing data, rejected requests by reason only if appropriate, stale/missing heartbeats, and no `inbox.db` access.
-    - [ ] 5.2.6 Add the dashboard template and responsive styles for the metrics, trend, pending state, latest activity, rejected-request status, and worker-health state. Test meaningful zero/empty values and clear stale/offline presentation.
-    - [ ] 5.2.7 Run focused dashboard tests, then full web tests; verify no route or helper opens `inbox.db` and mark 5.2 complete.
+    - [X] 5.2.2 Extend the `gas.db` schema and migration for worker summary/heartbeat data, as needed. Test migration, missing initial heartbeat, and safe handling of malformed or stale summary values.
+    - [X] 5.2.3 Implement worker publishing of ingest summaries and a heartbeat to `gas.db`; preserve the existing source of ingest statistics and never expose worker internals. Test summary replacement, heartbeat freshness, and repeated worker runs.
+    - [X] 5.2.4 Implement web-side aggregate queries for counted monthly activity and pending purchases. Test timezone-month boundaries, credits/voided/review records excluded correctly, empty months, and average/estimated-litre calculations.
+    - [X] 5.2.5 Implement the latest safe activity, rejected-request rolling-24-hour window, and worker-health calculations in the web layer. Test exact boundary timestamps, missing data, rejected requests by reason only if appropriate, stale/missing heartbeats, and no `inbox.db` access.
+    - [X] 5.2.6 Add the dashboard template and responsive styles for the metrics, trend, pending state, latest activity, rejected-request status, and worker-health state. Test meaningful zero/empty values and clear stale/offline presentation.
+    - [X] 5.2.7 Run focused dashboard tests, then full web tests; verify no route or helper opens `inbox.db` and mark 5.2 complete.
   - [ ] 5.3 Transactions: add a searchable, filterable, sortable, paginated list and transaction detail view for counted, pending, review, and voided records. Show dates, merchant, amount, category, source, and estimated litres where available. Test filters, ordering, pagination, and empty results.
   - [ ] 5.4 Review queue: list review transactions and unresolved parse failures with only the stored, retention-limited excerpts. Support resolving a transaction's category (including locking a manual decision) and marking parse failures resolved. Test allowed transitions, invalid input, and that resolving one item does not modify unrelated records.
   - [ ] 5.5 Manual entry and prices: provide validated manual transaction entry and manual gas-price entry using the existing schema; set manual source/timestamps and preserve units and timezone rules. Step 7 will add the reusable price-source interface, importer, adjustments, and litre overrides, so keep those concerns out of this initial form. Test validation, persistence, duplicate/invalid values, and date handling.
@@ -165,3 +165,20 @@ Each step should have focused tests before it is marked complete:
 - [X] Tailscale installed and tested on the host; Funnel currently reset/off.
 - [X] MySpend notification automation and a real notification format were inspected. Keep any real capture out of this public repository.
 - [X] TD CSV format references were inspected; this does not make CSV part of the core workflow.
+
+### Quick local web run
+
+From the repository root, initialize the local database pair and start only the web service:
+
+```bash
+mkdir -p data
+DATABASE_PATH=./data/gas.db INBOX_DATABASE_PATH=./data/inbox.db \
+  .venv/bin/alembic upgrade head
+
+WEB_HOST=127.0.0.1 WEB_PORT=8000 \
+DATABASE_PATH=./data/gas.db INBOX_DATABASE_PATH=./data/inbox.db \
+GASTRACKER_CONFIG=config.toml \
+  .venv/bin/python -m gastracker web
+```
+
+Open `http://127.0.0.1:8000/` for the dashboard and `http://127.0.0.1:8000/health` for health status. Stop the server with `Ctrl+C`.

@@ -148,6 +148,27 @@ def test_alembic_scaffold(monkeypatch, tmp_path):
     finally:
         engine.dispose()
 
+    engine = create_database_engine(load_settings())
+    try:
+        with engine.begin() as connection:
+            heartbeat_count = connection.execute(
+                text("SELECT COUNT(*) FROM worker_heartbeat")
+            ).scalar_one()
+            assert heartbeat_count == 0
+            connection.execute(
+                text("INSERT INTO worker_heartbeat (id, heartbeat_at) VALUES (1, NULL)")
+            )
+            heartbeat_at = connection.execute(
+                text("SELECT heartbeat_at FROM worker_heartbeat")
+            ).scalar_one()
+            assert heartbeat_at is None
+            with pytest.raises(IntegrityError):
+                connection.execute(
+                    text("INSERT INTO worker_heartbeat (id, heartbeat_at) VALUES (2, 'now')")
+                )
+    finally:
+        engine.dispose()
+
     with sqlite3.connect(inbox_database_path) as connection:
         assert connection.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name='seen_nonces'"
