@@ -14,7 +14,8 @@
         <span>{{ app_name }}</span>
       </a>
       <nav aria-label="Main navigation">
-        <a class="nav-link is-current" href="/" aria-current="page">Overview</a>
+        <a class="nav-link {% if request.url.path == '/' %}is-current{% endif %}" href="/" {% if request.url.path == '/' %}aria-current="page"{% endif %}>Overview</a>
+        <a class="nav-link {% if request.url.path.startswith('/transactions') %}is-current{% endif %}" href="/transactions" {% if request.url.path.startswith('/transactions') %}aria-current="page"{% endif %}>Transactions</a>
       </nav>
     </header>
     <main class="page-content">

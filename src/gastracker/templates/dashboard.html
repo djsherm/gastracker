@@ -53,6 +53,7 @@
         <p class="metric-label">Pending purchases</p>
         <p class="status-value">{{ dashboard.pending.count }}</p>
         <p class="metric-detail">${{ '%.2f'|format(dashboard.pending.amount_cents / 100) }} pending</p>
+        <a class="status-link" href="/transactions?status=pending">View pending</a>
       </article>
       <article class="panel status-panel">
         <p class="metric-label">Latest safe activity</p>
@@ -67,13 +68,17 @@
       </article>
       <article class="panel status-panel {% if synthetic_mode %}worker-synthetic{% else %}worker-{{ dashboard.worker.status }}{% endif %}">
         <p class="metric-label">Worker health</p>
-        <p class="status-value status-copy">{% if synthetic_mode %}Simulated{% else %}{{ dashboard.worker.status.title() }}{% endif %}</p>
+        <p class="status-value status-copy">
+          {% if synthetic_mode %}Synthetic{% elif dashboard.worker.status == 'healthy' %}Healthy{% elif dashboard.worker.status == 'stale' %}Stale{% else %}Missing{% endif %}
+        </p>
         {% if synthetic_mode %}
-          <p class="metric-detail">Synthetic worker loop is not running</p>
-        {% elif dashboard.worker.heartbeat_at %}
-          <p class="metric-detail">{{ dashboard.worker.heartbeat_at }}</p>
+          <p class="metric-detail">Seeded heartbeat · worker loop not running</p>
+        {% elif dashboard.worker.status == 'healthy' %}
+          <p class="metric-detail">Last heartbeat {{ dashboard.worker.heartbeat_at }}</p>
+        {% elif dashboard.worker.status == 'stale' %}
+          <p class="metric-detail">Stale heartbeat · {{ dashboard.worker.heartbeat_at }}</p>
         {% else %}
-          <p class="metric-detail">No heartbeat recorded</p>
+          <p class="metric-detail">No heartbeat recorded; check the worker service</p>
         {% endif %}
       </article>
     </aside>

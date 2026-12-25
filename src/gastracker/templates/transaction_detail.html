@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}Transaction {{ transaction.id }} | {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="detail-heading">
+    <div>
+      <p class="eyebrow"><a href="/transactions">Transactions</a> / {{ transaction.id }}</p>
+      <h1>{{ transaction.merchant_raw }}</h1>
+    </div>
+    <div class="detail-heading-actions">
+      <span class="tag status-{{ transaction.status }}">{{ transaction.status }}</span>
+      {% if transaction.status == 'review' %}
+        <form method="post" action="/transactions/{{ transaction.id }}/decision">
+          <input type="hidden" name="decision" value="approve">
+          <button class="button" type="submit">Approve as gas</button>
+        </form>
+        <form method="post" action="/transactions/{{ transaction.id }}/decision">
+          <input type="hidden" name="decision" value="deny">
+          <button class="button button-danger" type="submit">Deny / not gas</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if transaction.status == 'review' %}
+    <section class="panel review-actions-panel" aria-labelledby="review-actions-heading">
+      <div>
+        <p class="eyebrow">Review decision</p>
+        <h2 id="review-actions-heading">Approve or deny this transaction</h2>
+        <p class="metric-detail">Approve it as gas or mark it not gas. The decision is locked to this transaction.</p>
+      </div>
+      <div class="detail-heading-actions">
+        <form method="post" action="/transactions/{{ transaction.id }}/decision">
+          <input type="hidden" name="decision" value="approve">
+          <button class="button" type="submit">Approve as gas</button>
+        </form>
+        <form method="post" action="/transactions/{{ transaction.id }}/decision">
+          <input type="hidden" name="decision" value="deny">
+          <button class="button button-danger" type="submit">Deny / not gas</button>
+        </form>
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="detail-grid">
+    <article class="panel detail-main">
+      <p class="detail-amount">${{ '%.2f'|format(transaction.amount_cents / 100) }}</p>
+      <dl class="detail-list">
+        <div><dt>Date</dt><dd>{{ transaction.txn_date }}</dd></div>
+        <div><dt>Occurred at</dt><dd>{{ transaction.occurred_at }}</dd></div>
+        <div><dt>Kind</dt><dd>{{ transaction.kind.title() }}</dd></div>
+        <div><dt>Category</dt><dd>{{ transaction.category.replace('_', ' ').title() }}</dd></div>
+        <div><dt>Source</dt><dd>{{ transaction.source.title() }}</dd></div>
+        <div><dt>Merchant normalized</dt><dd>{{ transaction.merchant_normalized }}</dd></div>
+        {% if transaction.bank_category_hint %}
+          <div><dt>Bank category hint</dt><dd>{{ transaction.bank_category_hint }}</dd></div>
+        {% endif %}
+        {% if transaction.settle_at %}
+          <div><dt>Settles at</dt><dd>{{ transaction.settle_at }}</dd></div>
+        {% endif %}
+        {% if transaction.category_locked %}
+          <div><dt>Category decision</dt><dd>Locked manually</dd></div>
+        {% endif %}
+        {% if transaction.merchant_truncated %}
+          <div><dt>Merchant name</dt><dd>Truncated by notification</dd></div>
+        {% endif %}
+      </dl>
+    </article>
+
+    <aside class="detail-side">
+      <article class="panel detail-panel">
+        <p class="metric-label">Estimated litres</p>
+        {% if transaction.category == 'gas' and transaction.estimated_litres_ml %}
+          <p class="detail-side-value">{{ '%.1f'|format(transaction.estimated_litres_ml / 1000) }} L</p>
+        {% else %}
+          <p class="detail-side-value">—</p>
+        {% endif %}
+      </article>
+      <article class="panel detail-panel">
+        <p class="metric-label">Price</p>
+        {% if transaction.price_per_litre_milli %}
+          <p class="detail-side-value">${{ '%.3f'|format(transaction.price_per_litre_milli / 1000) }}/L</p>
+        {% else %}
+          <p class="detail-side-value">Fallback lookup</p>
+        {% endif %}
+        {% if transaction.price_source %}<p class="metric-detail">{{ transaction.price_source }}</p>{% endif %}
+      </article>
+      {% if transaction.litres_ml_override %}
+        <article class="panel detail-panel">
+          <p class="metric-label">Litres override</p>
+          <p class="detail-side-value">{{ '%.1f'|format(transaction.litres_ml_override / 1000) }} L</p>
+        </article>
+      {% endif %}
+      {% if transaction.linked_ids %}
+        <article class="panel detail-panel">
+          <p class="metric-label">Linked transactions</p>
+          {% for linked_id in transaction.linked_ids %}
+            <p><a href="/transactions/{{ linked_id }}">Transaction {{ linked_id }}</a></p>
+          {% endfor %}
+        </article>
+      {% endif %}
+    </aside>
+  </section>
+
+  {% if transaction.notes %}
+    <section class="panel notes-panel">
+      <p class="metric-label">Notes</p>
+      <p>{{ transaction.notes }}</p>
+    </section>
+  {% endif %}
+{% endblock %}

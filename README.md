@@ -91,6 +91,38 @@ DATABASE_PATH=./data/dev-gas.db WEB_HOST=127.0.0.1 WEB_PORT=8000 \
   .venv/bin/python -m gastracker
 ```
 
+After the server starts, open:
+
+- `http://127.0.0.1:8000/` for the synthetic dashboard.
+- `http://127.0.0.1:8000/transactions` for the synthetic transaction list.
+- `http://127.0.0.1:8000/health` for the web health endpoint.
+
+The seed data is isolated in `data/dev-gas.db`; the web process opens this database only and never opens `data/dev-inbox.db`. Stop the server with `Ctrl+C`. Rerun `.venv/bin/python scripts/seed_dev_data.py` whenever you want to restore or refresh the representative synthetic records.
+
+### Worker health in production
+
+The dashboard reads the worker heartbeat only from `gas.db`. A production worker should publish a heartbeat every polling interval; the UI labels a heartbeat as healthy, stale (older than five minutes), or missing. `Synthetic` is shown only for a synthetic development database and does not mean the worker is failing.
+
+Verify the containerized worker with:
+
+```bash
+docker compose ps worker
+docker compose logs --tail=100 worker
+```
+
+Restart or start the worker if needed:
+
+```bash
+docker compose up -d worker
+```
+
+If the worker is running but its heartbeat remains stale or missing, check that `/data/gas/gas.db` and `/data/inbox/inbox.db` are both accessible and that migration completed successfully:
+
+```bash
+docker compose ps migrate
+docker compose logs --tail=100 migrate
+```
+
 ## Notification contract
 
 The Shortcut sends only `body` and `notified_at`, for example:
@@ -149,7 +181,7 @@ Each step should have focused tests before it is marked complete:
     - [X] 5.2.5 Implement the latest safe activity, rejected-request rolling-24-hour window, and worker-health calculations in the web layer. Test exact boundary timestamps, missing data, rejected requests by reason only if appropriate, stale/missing heartbeats, and no `inbox.db` access.
     - [X] 5.2.6 Add the dashboard template and responsive styles for the metrics, trend, pending state, latest activity, rejected-request status, and worker-health state. Test meaningful zero/empty values and clear stale/offline presentation.
     - [X] 5.2.7 Run focused dashboard tests, then full web tests; verify no route or helper opens `inbox.db` and mark 5.2 complete.
-  - [ ] 5.3 Transactions: add a searchable, filterable, sortable, paginated list and transaction detail view for counted, pending, review, and voided records. Show dates, merchant, amount, category, source, and estimated litres where available. Test filters, ordering, pagination, and empty results.
+  - [X] 5.3 Transactions: add a searchable, filterable, sortable, paginated list and transaction detail view for counted, pending, review, and voided records. Show dates, merchant, amount, category, source, and estimated litres where available. Test filters, ordering, pagination, and empty results.
   - [ ] 5.4 Review queue: list review transactions and unresolved parse failures with only the stored, retention-limited excerpts. Support resolving a transaction's category (including locking a manual decision) and marking parse failures resolved. Test allowed transitions, invalid input, and that resolving one item does not modify unrelated records.
   - [ ] 5.5 Manual entry and prices: provide validated manual transaction entry and manual gas-price entry using the existing schema; set manual source/timestamps and preserve units and timezone rules. Step 7 will add the reusable price-source interface, importer, adjustments, and litre overrides, so keep those concerns out of this initial form. Test validation, persistence, duplicate/invalid values, and date handling.
   - [ ] 5.6 Merchant rules: view, add, edit, enable/disable, and order rules using the supported match types and categories. Reject invalid patterns and preserve deterministic priority behavior. Test CRUD validation and that changed rules affect worker classification as expected.

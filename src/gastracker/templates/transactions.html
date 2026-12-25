@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+
+{% block title %}Transactions | {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">{{ app_name }}</p>
+      <h1>Transactions</h1>
+    </div>
+    {% if synthetic_mode %}
+      <span class="mode-badge">Synthetic development data</span>
+    {% endif %}
+  </div>
+
+  <form class="filter-panel" method="get" action="/transactions">
+    <div class="filter-primary">
+      <label class="search-field">
+        <span>Search merchant or notes</span>
+        <input type="search" name="q" value="{{ filters.q }}" placeholder="Shell, Esso, parking…">
+      </label>
+      <label>
+        <span>Status</span>
+        <select name="status">
+          <option value="" {% if not filters.status %}selected{% endif %}>All</option>
+          {% for value in ('counted', 'pending', 'review', 'voided') %}
+            <option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ value.title() }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        <span>Kind</span>
+        <select name="kind">
+          <option value="" {% if not filters.kind %}selected{% endif %}>All</option>
+          {% for value in ('purchase', 'credit') %}
+            <option value="{{ value }}" {% if filters.kind == value %}selected{% endif %}>{{ value.title() }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        <span>Category</span>
+        <select name="category">
+          <option value="" {% if not filters.category %}selected{% endif %}>All</option>
+          {% for value in ('gas', 'needs_review', 'not_gas') %}
+            <option value="{{ value }}" {% if filters.category == value %}selected{% endif %}>{{ value.replace('_', ' ').title() }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        <span>Source</span>
+        <select name="source">
+          <option value="" {% if not filters.source %}selected{% endif %}>All</option>
+          {% for value in ('ingest', 'manual', 'csv') %}
+            <option value="{{ value }}" {% if filters.source == value %}selected{% endif %}>{{ value.title() }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="filter-secondary">
+      <label>
+        <span>From</span>
+        <input type="date" name="date_from" value="{{ filters.date_from }}">
+      </label>
+      <label>
+        <span>To</span>
+        <input type="date" name="date_to" value="{{ filters.date_to }}">
+      </label>
+      <div class="filter-actions">
+        <input type="hidden" name="sort" value="{{ filters.sort }}">
+        <input type="hidden" name="direction" value="{{ filters.direction }}">
+        <button class="button" type="submit">Apply filters</button>
+        <a class="button button-secondary" href="/transactions">Clear</a>
+      </div>
+    </div>
+  </form>
+
+  <section class="panel table-panel" aria-label="Transaction results">
+    <div class="table-summary">
+      <strong>{{ transaction_page.total }}</strong> result{{ '' if transaction_page.total == 1 else 's' }}
+    </div>
+    {% if transaction_page.items %}
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              {% for key, label in (
+                ('txn_date', 'Date'),
+                ('merchant', 'Merchant'),
+                ('amount', 'Amount'),
+                ('category', 'Category'),
+                ('status', 'Status'),
+                ('source', 'Source'),
+              ) %}
+                <th>
+                  {% set next_direction = 'asc' if filters.sort == key and filters.direction == 'desc' else 'desc' %}
+                  <a href="/transactions?q={{ filters.q|urlencode }}&status={{ filters.status }}&kind={{ filters.kind }}&category={{ filters.category }}&source={{ filters.source }}&date_from={{ filters.date_from }}&date_to={{ filters.date_to }}&sort={{ key }}&direction={{ next_direction }}&per_page={{ transaction_page.per_page }}">
+                    {{ label }}{% if filters.sort == key %} {{ '↓' if filters.direction == 'desc' else '↑' }}{% endif %}
+                  </a>
+                </th>
+              {% endfor %}
+              <th>Litres</th>
+              <th>Decision</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in transaction_page.items %}
+              <tr>
+                <td><a href="/transactions/{{ item.id }}">{{ item.txn_date }}</a></td>
+                <td>
+                  <a class="merchant-link" href="/transactions/{{ item.id }}">{{ item.merchant }}</a>
+                  {% if item.kind == 'credit' %}<span class="kind-label">Credit</span>{% endif %}
+                </td>
+                <td>${{ '%.2f'|format(item.amount_cents / 100) }}</td>
+                <td><span class="tag tag-category">{{ item.category.replace('_', ' ') }}</span></td>
+                <td><span class="tag status-{{ item.status }}">{{ item.status }}</span></td>
+                <td>{{ item.source }}</td>
+                <td>{% if item.category == 'gas' and item.estimated_litres_ml %}{{ '%.1f'|format(item.estimated_litres_ml / 1000) }} L{% else %}—{% endif %}</td>
+                <td>
+                  {% if item.status == 'review' %}
+                    <div class="table-actions">
+                      <form method="post" action="/transactions/{{ item.id }}/decision">
+                        <input type="hidden" name="decision" value="approve">
+                        <button class="button button-small" type="submit">Approve</button>
+                      </form>
+                      <form method="post" action="/transactions/{{ item.id }}/decision">
+                        <input type="hidden" name="decision" value="deny">
+                        <button class="button button-danger button-small" type="submit">Deny</button>
+                      </form>
+                    </div>
+                  {% else %}—{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if transaction_page.page_count > 1 %}
+        <nav class="pagination" aria-label="Transaction pages">
+          {% if transaction_page.page > 1 %}
+            <a href="/transactions?q={{ filters.q|urlencode }}&status={{ filters.status }}&kind={{ filters.kind }}&category={{ filters.category }}&source={{ filters.source }}&date_from={{ filters.date_from }}&date_to={{ filters.date_to }}&sort={{ filters.sort }}&direction={{ filters.direction }}&page={{ transaction_page.page - 1 }}&per_page={{ transaction_page.per_page }}">← Previous</a>
+          {% endif %}
+          <span>Page {{ transaction_page.page }} of {{ transaction_page.page_count }}</span>
+          {% if transaction_page.page < transaction_page.page_count %}
+            <a href="/transactions?q={{ filters.q|urlencode }}&status={{ filters.status }}&kind={{ filters.kind }}&category={{ filters.category }}&source={{ filters.source }}&date_from={{ filters.date_from }}&date_to={{ filters.date_to }}&sort={{ filters.sort }}&direction={{ filters.direction }}&page={{ transaction_page.page + 1 }}&per_page={{ transaction_page.per_page }}">Next →</a>
+          {% endif %}
+        </nav>
+      {% endif %}
+    {% else %}
+      <div class="empty-state">
+        <h2>No transactions found</h2>
+        <p>Try clearing filters or add a transaction to the database.</p>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}
